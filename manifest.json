@@ -4,9 +4,9 @@
   "display": "standalone",
   "name": "Ta2mly",
   "orientation": "any",
-  "scope": "/",
+  "scope": "/Ta2mly/"
   "short_name": "Ta2mly",
-  "start_url": "/",
+  "start_url": "/Ta2mly/",
   "theme_color": "#18181b",
   "icons": [
     {
