@@ -1,16 +1,27 @@
 {
-  "name": "Ta2mly",
-  "short_name": "Ta2mly",
-  "description": "Smart wardrobe organizer and outfit suggestion app.",
-  "start_url": "/",
+  "background_color": "#ffffff",
+  "dir": "ltr",
   "display": "standalone",
-  "background_color": "#fafafa",
+  "name": "Ta2mly",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Ta2mly",
+  "start_url": "/",
   "theme_color": "#18181b",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "https://omarmostafa2a-cloud.github.io/Ta2mly/icon.png",
+      "type": "image/png",
       "sizes": "512x512",
-      "type": "image/png"
+      "isSquare": true,
+      "isPng": true,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 512,
+      "is512x512": true,
+      "is256x256": false,
+      "is192x192": false
     }
-  ]
+  ],
+  "description": "Smart wardrobe organizer and outfit suggestion app."
 }
