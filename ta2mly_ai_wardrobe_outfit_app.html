@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ta2mly — AI Wardrobe & Outfit App</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#18181b" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #f4f4f5 0%, #e7e5e4 100%);
+      color: #18181b;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 430px;
+      height: 100vh;
+      max-height: 860px;
+      background: #fafafa;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    @media (min-width: 520px) {
+      .app-shell {
+        height: 800px;
+        border-radius: 36px;
+        border: 8px solid #18181b;
+        box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.25);
+      }
+    }
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .scroll-area::-webkit-scrollbar { display: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center sm:p-4">
+
+  <div class="app-shell">
+    <!-- Top App Header -->
+    <header id="appHeader" class="h-14 px-5 bg-white border-b border-zinc-200/80 flex items-center justify-between shrink-0 z-20">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-xl bg-zinc-900 text-white flex items-center justify-center">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+        </div>
+        <span class="text-base font-bold tracking-tight text-zinc-900">Ta2mly</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="laundryCounter" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-zinc-100 text-zinc-600">0 in laundry</span>
+        <button id="settingsBtn" title="Settings & Data" class="w-8 h-8 rounded-full hover:bg-zinc-100 flex items-center justify-center text-zinc-600 transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Screen -->
+    <main id="screenContainer" class="scroll-area relative"></main>
+
+    <!-- Toast -->
+    <div id="toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute bottom-20 left-1/2 -translate-x-1/2 bg-zinc-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg z-50 whitespace-nowrap"></div>
+
+    <!-- Bottom Navigation -->
+    <nav id="bottomNav" class="h-16 bg-white border-t border-zinc-200 px-8 flex items-center justify-between shrink-0 z-20">
+      <button data-nav="home" class="nav-btn flex flex-col items-center gap-0.5 text-zinc-400 hover:text-zinc-900 transition">
+        <i data-lucide="sparkles" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Style</span>
+      </button>
+      <button data-nav="add" class="nav-btn -mt-5 w-12 h-12 rounded-2xl bg-zinc-900 text-white shadow-md hover:bg-zinc-800 flex items-center justify-center transition active:scale-95">
+        <i data-lucide="plus" class="w-6 h-6"></i>
+      </button>
+      <button data-nav="wardrobe" class="nav-btn flex flex-col items-center gap-0.5 text-zinc-400 hover:text-zinc-900 transition">
+        <i data-lucide="shirt" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Wardrobe</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="deleteModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl">
+      <h3 class="text-sm font-bold text-zinc-900 mb-1">Delete this piece?</h3>
+      <p class="text-xs text-zinc-500 mb-4">This permanently removes it from your saved wardrobe in this browser.</p>
+      <div class="flex gap-2 justify-end">
+        <button id="cancelDeleteBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-700 bg-zinc-100 hover:bg-zinc-200">Cancel</button>
+        <button id="confirmDeleteBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-red-600 hover:bg-red-700">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-zinc-900">Wardrobe Storage</h3>
+        <button id="closeSettingsBtn" class="text-zinc-400 hover:text-zinc-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-zinc-500 leading-relaxed">Your photos and tags are saved automatically in this browser. You can reset laundry or reload the starter closet below.</p>
+      <div class="pt-1 border-t border-zinc-100 flex flex-col gap-1.5">
+        <label class="text-[11px] font-semibold text-zinc-700">Optional: Gemini AI Key</label>
+        <input id="geminiKeyInput" type="password" placeholder="Paste key from aistudio.google.com" class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900" />
+        <button id="saveKeyBtn" class="w-full py-2 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800">Save AI Key</button>
+        <p class="text-[10px] text-zinc-400 leading-snug">Leave blank to use built-in color detection.</p>
+      </div>
+      <div class="pt-1 border-t border-zinc-100 flex flex-col gap-1.5">
+        <span class="text-[11px] font-semibold text-zinc-700">Outfit Model</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="switchMaleBtn" class="py-2 rounded-xl border text-xs font-semibold transition">Male</button>
+          <button id="switchFemaleBtn" class="py-2 rounded-xl border text-xs font-semibold transition">Female</button>
+        </div>
+      </div>
+      <button id="markAllReadyBtn" class="w-full py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold hover:bg-emerald-100">Mark All Clothes as Ready</button>
+      <button id="resetDemoBtn" class="w-full py-2.5 rounded-xl bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-semibold hover:bg-zinc-200">Reset to Starter Wardrobe</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'ta2mly_wardrobe_v1';
+    const GEMINI_KEY_STORAGE = 'ta2mly_gemini_key';
+    const PROFILE_KEY = 'ta2mly_profile_v1';
+
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(PROFILE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return null;
+    }
+
+    const SAVED_OUTFITS_KEY = 'ta2mly_saved_outfits_v1';
+    const HISTORY_KEY = 'ta2mly_history_v1';
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return fallback;
+    }
+
+    function saveJson(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    }
+
+    function saveProfile(profile) {
+      try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
+    }
+
+    function getGeminiKey() {
+      try { return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
+    }
+
+    function setGeminiKey(val) {
+      try {
+        if (val) localStorage.setItem(GEMINI_KEY_STORAGE, val.trim());
+        else localStorage.removeItem(GEMINI_KEY_STORAGE);
+      } catch (e) {}
+    }
+
+    async function tagClothingWithGemini(base64DataUrl, apiKey) {
+      const base64Image = base64DataUrl.split(',')[1];
+      const prompt = `Analyze this clothing item and return ONLY valid JSON with these exact keys:
+      {
+        "name": "short descriptive name (e.g. Navy Oxford Shirt)",
+        "category": "Tops | Bottoms | Outerwear | Shoes | Accessories",
+        "color": "main color name",
+        "formality": "Casual | Semi-Formal | Formal",
+        "vibe": "New | Everyday | Vintage | Worn",
+        "season": "All-Season | Summer | Winter"
+      }`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: base64Image } }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      if (!res.ok) throw new Error('API error');
+      const data = await res.json();
+      const text = data.candidates[0].content.parts[0].text;
+      return JSON.parse(text);
+    }
+
+    const DEFAULT_ITEMS = [
+      { id: 1, name: 'White Oxford Shirt', category: 'Tops', subType: 'Button-Down', color: 'White', hex: '#f8fafc', formality: 'Semi-Formal', vibe: 'Everyday', season: 'All-Season', available: true, photo: '' },
+      { id: 2, name: 'Charcoal Hoodie', category: 'Tops', subType: 'Hoodie', color: 'Charcoal', hex: '#3f3f46', formality: 'Casual', vibe: 'Worn', season: 'Winter', available: true, photo: '' },
+      { id: 3, name: 'Olive Graphic Tee', category: 'Tops', subType: 'T-Shirt', color: 'Olive', hex: '#4d7c0f', formality: 'Casual', vibe: 'Vintage', season: 'Summer', available: false, photo: '' },
+      { id: 4, name: 'Sky Linen Shirt', category: 'Tops', subType: 'Shirt', color: 'Light Blue', hex: '#7dd3fc', formality: 'Semi-Formal', vibe: 'Everyday', season: 'Summer', available: true, photo: '' },
+      { id: 5, name: 'Navy Chinos', category: 'Bottoms', subType: 'Chinos', color: 'Navy', hex: '#1e3a5f', formality: 'Semi-Formal', vibe: 'Everyday', season: 'All-Season', available: true, photo: '' },
+      { id: 6, name: 'Black Tailored Trousers', category: 'Bottoms', subType: 'Trousers', color: 'Black', hex: '#18181b', formality: 'Formal', vibe: 'New', season: 'All-Season', available: true, photo: '' },
+      { id: 7, name: 'Vintage Blue Jeans', category: 'Bottoms', subType: 'Jeans', color: 'Denim Blue', hex: '#3b82f6', formality: 'Casual', vibe: 'Worn', season: 'All-Season', available: true, photo: '' },
+      { id: 8, name: 'Beige Trench Jacket', category: 'Outerwear', subType: 'Jacket', color: 'Beige', hex: '#d6c7b2', formality: 'Semi-Formal', vibe: 'Everyday', season: 'Winter', available: true, photo: '' },
+      { id: 9, name: 'White Leather Sneakers', category: 'Shoes', subType: 'Sneakers', color: 'White', hex: '#f1f5f9', formality: 'Casual', vibe: 'Everyday', season: 'All-Season', available: true, photo: '' },
+      { id: 10, name: 'Brown Leather Loafers', category: 'Shoes', subType: 'Loafers', color: 'Brown', hex: '#78350f', formality: 'Formal', vibe: 'New', season: 'All-Season', available: true, photo: '' }
+    ];
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+    }
+
+    function saveItems() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+      } catch (e) {
+        showToast('Storage almost full — try smaller photos');
+      }
+    }
+
+    const state = {
+      profile: loadProfile(),
+      screen: loadProfile() ? 'home' : 'onboarding',
+      selectedStyle: 'Casual',
+      eventPrompt: '',
+      weather: 'mild', // 'hot' | 'mild' | 'cold'
+      favorites: loadJson(SAVED_OUTFITS_KEY, []),
+      history: loadJson(HISTORY_KEY, []),
+      recentComboKeys: [],
+      wardrobeFilter: 'All',
+      availableOnly: false,
+      searchQuery: '',
+      addStep: 'camera', // 'camera' | 'analyzing' | 'form'
+      selectedItemId: null,
+      activeOutfitIdx: 0,
+      lockedPieces: {},
+      lastComboKeys: [],
+      items: loadItems(),
+      draftNewItem: {
+        name: '',
+        category: 'Tops',
+        subType: 'Shirt',
+        color: 'Grey',
+        hex: '#71717a',
+        formality: 'Casual',
+        vibe: 'Everyday',
+        season: 'All-Season',
+        photo: ''
+      },
+      outfits: []
+    };
+
+    const categories = ['All', 'Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Accessories'];
+    const iconByCategory = {
+      Tops: 'shirt',
+      Bottoms: 'scissors',
+      Outerwear: 'shield',
+      Shoes: 'footprints',
+      Accessories: 'watch'
+    };
+
+    // ---------- Color Detection from Uploaded Photo ----------
+    const PALETTE = [
+      { name: 'Black', hex: '#18181b', r: 24, g: 24, b: 27 },
+      { name: 'White', hex: '#f8fafc', r: 245, g: 245, b: 245 },
+      { name: 'Grey', hex: '#71717a', r: 120, g: 120, b: 128 },
+      { name: 'Navy', hex: '#1e3a5f', r: 30, g: 58, b: 95 },
+      { name: 'Blue', hex: '#2563eb', r: 50, g: 100, b: 220 },
+      { name: 'Light Blue', hex: '#7dd3fc', r: 125, g: 211, b: 252 },
+      { name: 'Olive', hex: '#4d7c0f', r: 77, g: 124, b: 15 },
+      { name: 'Green', hex: '#15803d', r: 21, g: 128, b: 61 },
+      { name: 'Beige', hex: '#d6c7b2', r: 214, g: 199, b: 178 },
+      { name: 'Brown', hex: '#78350f', r: 120, g: 53, b: 15 },
+      { name: 'Red', hex: '#b91c1c', r: 185, g: 28, b: 28 },
+      { name: 'Burgundy', hex: '#7f1d1d', r: 127, g: 29, b: 29 },
+      { name: 'Yellow', hex: '#eab308', r: 234, g: 179, b: 8 },
+      { name: 'Pink', hex: '#ec4899', r: 236, g: 72, b: 153 },
+      { name: 'Purple', hex: '#7e22ce', r: 126, g: 34, b: 206 }
+    ];
+
+    function nearestColorName(r, g, b) {
+      let best = PALETTE[2];
+      let bestDist = Infinity;
+      for (const c of PALETTE) {
+        const d = (r - c.r) ** 2 + (g - c.g) ** 2 + (b - c.b) ** 2;
+        if (d < bestDist) { bestDist = d; best = c; }
+      }
+      return best;
+    }
+
+    function processUploadedImage(file, callback) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          // Compress photo for browser storage
+          const maxDim = 480;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+
+          // Sample center region to estimate dominant clothing color
+          const sx = Math.floor(w * 0.25), sy = Math.floor(h * 0.25);
+          const sw = Math.max(1, Math.floor(w * 0.5)), sh = Math.max(1, Math.floor(h * 0.5));
+          const pixels = ctx.getImageData(sx, sy, sw, sh).data;
+          let r = 0, g = 0, b = 0, count = 0;
+          for (let i = 0; i < pixels.length; i += 16) {
+            r += pixels[i]; g += pixels[i + 1]; b += pixels[i + 2]; count++;
+          }
+          const avgR = Math.round(r / Math.max(1, count));
+          const avgG = Math.round(g / Math.max(1, count));
+          const avgB = Math.round(b / Math.max(1, count));
+          const match = nearestColorName(avgR, avgG, avgB);
+          callback(dataUrl, match);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ---------- Helpers ----------
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function updateLaundryCounter() {
+      const count = state.items.filter(i => !i.available).length;
+      const el = document.getElementById('laundryCounter');
+      if (!el) return;
+      el.textContent = count === 0 ? 'All ready' : `${count} in laundry`;
+      el.className = count === 0
+        ? 'text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700'
+        : 'text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700';
+    }
+
+    function renderGarmentSvg(item, sizeClass = 'w-full h-full') {
+      const fill = item.hex || '#71717a';
+      const isLight = ['#f8fafc', '#f1f5f9', '#e7e5e4', '#d6c7b2'].includes(fill.toLowerCase());
+      const stroke = isLight ? '#52525b' : '#18181b';
+      const sub = (item.subType || item.name || '').toLowerCase();
+      let path = '';
+      if (item.category === 'Tops') {
+        if (sub.includes('hoodie')) {
+          path = `<path d="M18 14c2-4 10-4 12 0l8 4 5 12-7 3-2-6v19H14V27l-2 6-7-3 5-12 8-4z" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><path d="M20 14c1 3 7 3 8 0" fill="none" stroke="${stroke}" stroke-width="1.8"/><line x1="24" y1="16" x2="24" y2="24" stroke="${stroke}" stroke-width="1.5"/>`;
+        } else {
+          path = `<path d="M18 12l6 4 6-4 9 5 4 9-7 3-2-5v22H14V24l-2 5-7-3 4-9 9-5z" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>`;
+        }
+      } else if (item.category === 'Bottoms') {
+        path = `<path d="M14 10h20l3 34h-9l-4-20-4 20h-9l3-34z" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><line x1="14" y1="15" x2="34" y2="15" stroke="${stroke}" stroke-width="1.8"/>`;
+      } else if (item.category === 'Outerwear') {
+        path = `<path d="M17 10l7 5 7-5 8 5 4 14-6 2-3-7v22H14V24l-3 7-6-2 4-14 8-5z" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><line x1="24" y1="15" x2="24" y2="46" stroke="${stroke}" stroke-width="1.8"/>`;
+      } else if (item.category === 'Shoes') {
+        path = `<path d="M8 29c4 0 7-6 9-9l6 4c4 3 11 4 15 5 3 1 4 3 4 6H8v-6z" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><line x1="8" y1="33" x2="42" y2="33" stroke="${stroke}" stroke-width="2"/>`;
+      } else {
+        path = `<circle cx="24" cy="24" r="11" fill="${fill}" stroke="${stroke}" stroke-width="2"/><path d="M24 18v6l4 2" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>`;
+      }
+      return `<svg viewBox="0 0 48 52" class="${sizeClass} p-1.5" aria-hidden="true">${path}</svg>`;
+    }
+
+    function renderModelSvg(outfitIds) {
+      const pieces = (outfitIds || []).map(id => state.items.find(i => i.id === id)).filter(Boolean);
+      if (!pieces.length) return '';
+      return `
+        <div class="grid grid-cols-2 gap-2.5 w-full">
+          ${pieces.map(p => `
+            <div class="bg-white border border-zinc-200 rounded-2xl p-2.5 flex flex-col items-center text-center gap-1.5 shadow-sm">
+              <div class="w-full aspect-square rounded-xl overflow-hidden bg-zinc-50 border border-zinc-100 flex items-center justify-center">
+                ${p.photo
+                  ? `<img src="${p.photo}" alt="${p.name}" class="w-full h-full object-cover" />`
+                  : renderGarmentSvg(p, 'w-20 h-20')
+                }
+              </div>
+              <div class="w-full">
+                <div class="text-[11px] font-bold text-zinc-900 truncate">${p.name}</div>
+                <div class="text-[10px] text-zinc-500 truncate">${p.color} · ${p.category}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderOnboarding() {
+      return `
+        <div class="p-6 h-full flex flex-col justify-center gap-6">
+          <div class="text-center">
+            <div class="w-12 h-12 rounded-2xl bg-zinc-900 text-white flex items-center justify-center mx-auto mb-3 shadow-md">
+              <i data-lucide="sparkles" class="w-6 h-6"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-zinc-900">Welcome to Ta2mly</h1>
+            <p class="text-xs text-zinc-500 mt-1">Choose your model so every outfit option is previewed on you.</p>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Your Name (optional)</span>
+              <input id="signupName" type="text" placeholder="e.g. Omar or Sara" class="w-full px-4 py-3 rounded-2xl bg-white border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900" />
+            </label>
+
+            <div>
+              <span class="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider block mb-2">Pick Your Model</span>
+              <div class="grid grid-cols-2 gap-3">
+                <button data-pick-gender="male" class="onboard-gender p-3 rounded-3xl border-2 border-zinc-900 bg-white flex flex-col items-center gap-1 transition shadow-sm">
+                  ${renderModelSvg([1, 5, 9], 'male')}
+                  <span class="text-xs font-bold text-zinc-900">Male</span>
+                </button>
+                <button data-pick-gender="female" class="onboard-gender p-3 rounded-3xl border-2 border-zinc-200 bg-white flex flex-col items-center gap-1 transition hover:border-zinc-400">
+                  ${renderModelSvg([4, 7, 9], 'female')}
+                  <span class="text-xs font-bold text-zinc-900">Female</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button id="finishOnboardingBtn" class="w-full py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm shadow-md transition">Start Styling</button>
+        </div>
+      `;
+    }
+
+    function renderThumb(item, sizeClass = 'w-11 h-11', iconSize = 'w-5 h-5') {
+      if (item.photo) {
+        return `<img src="${item.photo}" alt="${item.name}" class="${sizeClass} rounded-xl object-cover border border-zinc-200 shrink-0" />`;
+      }
+      return `
+        <div class="${sizeClass} rounded-xl flex items-center justify-center shrink-0 border border-zinc-200/80 bg-white overflow-hidden">
+          ${renderGarmentSvg(item, 'w-full h-full')}
+        </div>
+      `;
+    }
+
+    // ---------- Smart Outfit Engine ----------
+    function scoreItem(item, style, promptLower, weather) {
+      let s = 1 + Math.random() * 2.5;
+      // Formality match
+      if (item.formality === style) s += 3.5;
+      else if (style === 'Semi-Formal' && (item.formality === 'Casual' || item.formality === 'Formal')) s += 1.2;
+
+      // Prompt style keyword overrides
+      if (/formal|suit|wedding|gala|business|interview|office/.test(promptLower)) {
+        if (item.formality === 'Formal') s += 6;
+        if (item.formality === 'Casual') s -= 3;
+      }
+      if (/casual|chill|hang|street|sport|gym|relaxed/.test(promptLower)) {
+        if (item.formality === 'Casual') s += 5;
+        if (item.formality === 'Formal') s -= 3;
+      }
+      if (/semi|date|dinner|brunch|party/.test(promptLower)) {
+        if (item.formality === 'Semi-Formal') s += 5;
+      }
+      if (/old|vintage|worn|retro|thrift|dirty/.test(promptLower)) {
+        if (item.vibe === 'Worn' || item.vibe === 'Vintage') s += 7;
+        if (item.vibe === 'New') s -= 3;
+      }
+      if (/new|fresh|clean|sharp/.test(promptLower)) {
+        if (item.vibe === 'New') s += 6;
+      }
+      // Color keyword boosts
+      const colorWords = ['white', 'black', 'navy', 'blue', 'olive', 'green', 'beige', 'brown', 'charcoal', 'grey', 'gray', 'red', 'pink', 'yellow', 'purple'];
+      for (const cw of colorWords) {
+        if (promptLower.includes(cw) && (item.color || '').toLowerCase().includes(cw === 'gray' ? 'grey' : cw)) {
+          s += 8;
+        }
+      }
+      // Weather awareness (from selector + prompt)
+      const isHot = weather === 'hot' || /hot|summer|beach|warm|sunny/.test(promptLower);
+      const isCold = weather === 'cold' || /cold|winter|rain|night|chilly|freeze/.test(promptLower);
+      if (isHot) {
+        if (item.season === 'Summer') s += 5;
+        if (item.season === 'Winter') s -= 4;
+      }
+      if (isCold) {
+        if (item.season === 'Winter') s += 5;
+        if (item.season === 'Summer') s -= 2;
+      }
+      if (/mismatch|crazy|bold|fun|mix|random|different/.test(promptLower)) {
+        s = Math.random() * 12;
+      }
+      return s;
+    }
+
+    function generateOutfits(keepLocks = false) {
+      const promptLower = (state.eventPrompt || '').toLowerCase();
+      const style = state.selectedStyle;
+      const weather = 'mild';
+      const avail = state.items.filter(i => i.available);
+
+      const isHot = weather === 'hot' || /hot|summer|beach|warm|sunny/.test(promptLower);
+      const isCold = weather === 'cold' || /cold|winter|rain|night|chilly|freeze/.test(promptLower);
+      const isMismatch = /mismatch|crazy|bold|fun|mix|random|different/.test(promptLower);
+      const isOld = /old|vintage|worn|retro|thrift/.test(promptLower);
+
+      const rank = (cat) => avail
+        .filter(i => i.category === cat)
+        .sort((a, b) => scoreItem(b, style, promptLower, weather) - scoreItem(a, style, promptLower, weather));
+
+      const tops = rank('Tops');
+      const bottoms = rank('Bottoms');
+      const shoes = rank('Shoes');
+      const outerwear = rank('Outerwear');
+      const accessories = rank('Accessories');
+
+      const lockedIds = keepLocks ? Object.keys(state.lockedPieces).filter(id => state.lockedPieces[id]).map(Number) : [];
+      const lTop = tops.find(i => lockedIds.includes(i.id));
+      const lBot = bottoms.find(i => lockedIds.includes(i.id));
+      const lShoe = shoes.find(i => lockedIds.includes(i.id));
+
+      const usedKeys = new Set(state.recentComboKeys);
+      const combos = [];
+
+      for (let idx = 0; idx < 3; idx++) {
+        let bestCombo = null;
+        for (let attempt = 0; attempt < 25; attempt++) {
+          const top = lTop || (tops.length ? tops[(idx + attempt) % tops.length] : null);
+          const bottom = lBot || (bottoms.length ? bottoms[(idx + Math.floor(Math.random() * bottoms.length)) % bottoms.length] : null);
+          const shoe = lShoe || (shoes.length ? shoes[(idx + Math.floor(Math.random() * shoes.length)) % shoes.length] : null);
+          const pieces = [top, bottom, shoe].filter(Boolean);
+          if (outerwear.length && !isHot && (isCold || (attempt % 2 === 1) || style !== 'Casual')) {
+            pieces.push(outerwear[(idx + attempt) % outerwear.length]);
+          }
+          if (accessories.length && idx === 0) {
+            pieces.push(accessories[0]);
+          }
+          const key = pieces.map(p => p.id).sort((a, b) => a - b).join('-');
+          bestCombo = { pieces, key };
+          if (!usedKeys.has(key) && !combos.some(c => c.key === key)) break;
+        }
+
+        const pieces = bestCombo.pieces;
+        usedKeys.add(bestCombo.key);
+
+        let reason = '';
+        if (isMismatch) {
+          reason = `Bold mix pairing ${pieces[0]?.color?.toLowerCase() || 'a top'} with contrasting pieces for a playful, mismatched vibe.`;
+        } else if (isOld) {
+          reason = `Prioritizes your worn and vintage pieces so you stay on-theme without touching newer clothes.`;
+        } else if (isHot) {
+          reason = `Light, warm-weather pick with heavy layers skipped for hot weather.`;
+        } else if (isCold) {
+          reason = `Layered with outerwear to keep you warm while matching your ${style.toLowerCase()} style.`;
+        } else if (state.eventPrompt.trim()) {
+          reason = `Tailored for "${state.eventPrompt.trim()}" using available pieces from your closet.`;
+        } else {
+          reason = `Fresh ${style.toLowerCase()} combination picked from your ready-to-wear closet.`;
+        }
+
+        combos.push({
+          id: `${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          pieces: pieces.map(p => p.id),
+          key: bestCombo.key,
+          label: state.eventPrompt.trim() || `${style} Look`,
+          reason
+        });
+      }
+
+      state.recentComboKeys = [...state.recentComboKeys, ...combos.map(c => c.key)].slice(-9);
+      state.outfits = combos;
+      state.activeOutfitIdx = 0;
+    }
+
+    function navigate(screenName) {
+      state.screen = screenName;
+      if (screenName === 'results' && state.outfits.length === 0) {
+        generateOutfits(false);
+      }
+      render();
+    }
+
+    // ---------- Screen Templates ----------
+    function renderHome() {
+      const chips = ['Mix & Mismatch', 'Old Clothes Only', 'Hot Weather', 'Cold Night', 'Coffee Date'];
+      const readyCount = state.items.filter(i => i.available).length;
+      return `
+        <div class="p-5 pb-8 flex flex-col gap-5">
+          <div>
+            <p class="text-xs font-medium text-zinc-500">${readyCount} of ${state.items.length} pieces ready to wear</p>
+            <h1 class="text-2xl font-bold text-zinc-900 leading-tight mt-0.5">What are we<br/>wearing today?</h1>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-2">Style</div>
+            <div class="grid grid-cols-3 gap-2.5">
+              ${['Casual', 'Semi-Formal', 'Formal'].map(style => {
+                const active = state.selectedStyle === style;
+                const icon = style === 'Casual' ? 'sun' : style === 'Semi-Formal' ? 'briefcase' : 'award';
+                return `
+                  <button data-style="${style}" class="style-card p-3 rounded-2xl border text-left flex flex-col gap-2 transition ${active ? 'bg-zinc-900 border-zinc-900 text-white shadow-md' : 'bg-white border-zinc-200 text-zinc-800 hover:border-zinc-400'}">
+                    <i data-lucide="${icon}" class="w-4 h-4 ${active ? 'text-white' : 'text-zinc-500'}"></i>
+                    <span class="text-xs font-semibold leading-tight">${style}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-2">Event or Custom Vibe</div>
+            <textarea id="eventInput" rows="3" placeholder="e.g. mix and mismatch party, old clothes only, outdoor dinner..." class="w-full rounded-2xl border border-zinc-200 bg-white p-3.5 text-sm text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 resize-none">${state.eventPrompt}</textarea>
+            <div class="flex flex-wrap gap-1.5 mt-2.5">
+              ${chips.map(c => `
+                <button data-chip="${c}" class="chip-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-zinc-200 text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition">${c}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <button id="generateBtn" class="w-full py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.99] transition">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            Generate Outfits
+          </button>
+
+          <button id="openSavedBtn" class="w-full py-2.5 rounded-2xl bg-white border border-zinc-200 text-zinc-700 font-semibold text-xs flex items-center justify-center gap-2 hover:bg-zinc-100 transition">
+            <i data-lucide="heart" class="w-3.5 h-3.5 text-rose-500"></i>
+            Favorites (${state.favorites.length}) &amp; Wear History (${state.history.length})
+          </button>
+        </div>
+      `;
+    }
+
+    function renderWardrobe() {
+      const filtered = state.items.filter(item => {
+        if (state.wardrobeFilter !== 'All' && item.category !== state.wardrobeFilter) return false;
+        if (state.availableOnly && !item.available) return false;
+        if (state.searchQuery && !`${item.name} ${item.color} ${item.subType} ${item.vibe}`.toLowerCase().includes(state.searchQuery.toLowerCase())) return false;
+        return true;
+      });
+
+      return `
+        <div class="p-5 pb-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-bold text-zinc-900">My Wardrobe</h2>
+            <span class="text-xs font-medium text-zinc-500 bg-white border border-zinc-200 px-2.5 py-1 rounded-full">${filtered.length} items</span>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="wardrobeSearch" type="text" value="${state.searchQuery}" placeholder="Search color, type, or vibe..." class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900" />
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${categories.map(cat => `
+                <button data-filter="${cat}" class="filter-pill shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition ${state.wardrobeFilter === cat ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-600 border-zinc-200 hover:border-zinc-400'}">${cat}</button>
+              `).join('')}
+            </div>
+            <label class="flex items-center justify-between bg-white border border-zinc-200 rounded-xl px-3 py-2 cursor-pointer">
+              <span class="text-xs font-medium text-zinc-700">Show ready-to-wear only</span>
+              <input id="availOnlyToggle" type="checkbox" ${state.availableOnly ? 'checked' : ''} class="accent-zinc-900 w-4 h-4" />
+            </label>
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="text-center py-12 text-xs text-zinc-400 bg-white rounded-2xl border border-dashed border-zinc-300">No clothes match your filters.</div>
+          ` : `
+            <div class="grid grid-cols-2 gap-3">
+              ${filtered.map(item => `
+                <div data-open-item="${item.id}" class="item-card cursor-pointer bg-white rounded-2xl border border-zinc-200 p-2.5 flex flex-col gap-2 hover:border-zinc-400 transition ${item.available ? '' : 'opacity-65'}">
+                  <div class="relative aspect-square rounded-xl overflow-hidden flex items-center justify-center border border-zinc-100" style="background-color: ${item.hex}22;">
+                    ${item.photo
+                      ? `<img src="${item.photo}" alt="${item.name}" class="w-full h-full object-cover" />`
+                      : renderGarmentSvg(item, 'w-20 h-20')
+                    }
+                    <button data-toggle-avail="${item.id}" title="Toggle laundry status" class="avail-quick-btn absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full text-[9px] font-semibold shadow-sm ${item.available ? 'bg-emerald-50/95 text-emerald-700 border border-emerald-200' : 'bg-amber-50/95 text-amber-800 border border-amber-200'}">
+                      ${item.available ? 'Ready' : 'Laundry'}
+                    </button>
+                  </div>
+                  <div>
+                    <div class="text-xs font-semibold text-zinc-900 truncate">${item.name}</div>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                      <span class="w-2.5 h-2.5 rounded-full border border-zinc-300 shrink-0" style="background-color: ${item.hex};"></span>
+                      <span class="text-[10px] text-zinc-500 truncate">${item.color} · ${item.formality}</span>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderAdd() {
+      if (state.addStep === 'analyzing') {
+        return `
+          <div class="p-6 h-full flex flex-col items-center justify-center text-center gap-3">
+            <div class="w-12 h-12 rounded-full border-4 border-zinc-200 border-t-zinc-900 animate-spin"></div>
+            <h3 class="text-sm font-bold text-zinc-900">Analyzing photo color...</h3>
+            <p class="text-xs text-zinc-500 max-w-[220px]">Preparing your item tags so you can review and save.</p>
+          </div>
+        `;
+      }
+
+      if (state.addStep === 'camera') {
+        return `
+          <div class="p-5 h-full flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+              <button id="closeAddBtn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+              <span class="text-sm font-bold text-zinc-900">Add New Piece</span>
+              <div class="w-8"></div>
+            </div>
+
+            <div class="flex-1 rounded-3xl bg-white border-2 border-dashed border-zinc-300 flex flex-col items-center justify-center gap-3 p-6 text-center">
+              <div class="w-16 h-16 rounded-2xl bg-zinc-100 flex items-center justify-center text-zinc-500">
+                <i data-lucide="camera" class="w-8 h-8"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-zinc-900">Upload a real photo</h3>
+                <p class="text-xs text-zinc-500 mt-1 max-w-[240px]">Take a picture or pick one from your gallery. Ta2mly detects the dominant color automatically.</p>
+              </div>
+              <input id="photoFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
+              <div class="flex flex-col gap-2 w-full max-w-[220px] mt-2">
+                <button id="pickPhotoBtn" class="w-full py-3 rounded-2xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 flex items-center justify-center gap-2 shadow-sm">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                  Take / Upload Photo
+                </button>
+                <button id="skipPhotoBtn" class="w-full py-2.5 rounded-2xl bg-zinc-100 text-zinc-700 text-xs font-medium hover:bg-zinc-200">
+                  Add without photo
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const d = state.draftNewItem;
+      return `
+        <div class="p-5 pb-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <button id="closeAddBtn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <span class="text-sm font-bold text-zinc-900">Review Tags</span>
+            <button id="retakeBtn" class="text-xs font-semibold text-zinc-600 hover:text-zinc-900">Retake</button>
+          </div>
+
+          <div class="rounded-2xl bg-white border border-zinc-200 p-3 flex items-center gap-3">
+            ${d.photo
+              ? `<img src="${d.photo}" alt="Preview" class="w-16 h-16 rounded-xl object-cover border border-zinc-200 shrink-0" />`
+              : renderThumb(d, 'w-16 h-16', 'w-7 h-7')
+            }
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full border border-zinc-300" style="background-color:${d.hex}"></span>
+                <span class="text-xs font-bold text-zinc-900">Detected: ${d.color}</span>
+              </div>
+              <div class="text-[11px] text-zinc-500 mt-0.5">Adjust any tag below before saving.</div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-white border border-zinc-200 p-3.5 flex flex-col gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-semibold text-zinc-500 uppercase">Item Name</span>
+              <input id="newName" type="text" placeholder="e.g. Black Denim Jacket" value="${d.name}" class="px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900" />
+            </label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Category</span>
+                <select id="newCat" class="px-2.5 py-2 rounded-xl border border-zinc-200 text-xs bg-white">
+                  ${['Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Accessories'].map(c => `<option ${d.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Color</span>
+                <input id="newColor" type="text" value="${d.color}" class="px-3 py-2 rounded-xl border border-zinc-200 text-xs" />
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Formality</span>
+                <select id="newFormality" class="px-2.5 py-2 rounded-xl border border-zinc-200 text-xs bg-white">
+                  ${['Casual', 'Semi-Formal', 'Formal'].map(f => `<option ${d.formality === f ? 'selected' : ''}>${f}</option>`).join('')}
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Vibe</span>
+                <select id="newVibe" class="px-2.5 py-2 rounded-xl border border-zinc-200 text-xs bg-white">
+                  ${['New', 'Everyday', 'Vintage', 'Worn'].map(v => `<option ${d.vibe === v ? 'selected' : ''}>${v}</option>`).join('')}
+                </select>
+              </label>
+              <label class="flex flex-col gap-1 col-span-2">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Season</span>
+                <select id="newSeason" class="px-2.5 py-2 rounded-xl border border-zinc-200 text-xs bg-white">
+                  ${['All-Season', 'Summer', 'Winter'].map(s => `<option ${d.season === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <button id="saveNewItemBtn" class="w-full py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm shadow-md">Save to Wardrobe</button>
+        </div>
+      `;
+    }
+
+    function renderResults() {
+      const outfit = state.outfits[state.activeOutfitIdx] || { pieces: [], reason: '' };
+      const title = state.eventPrompt ? state.eventPrompt : state.selectedStyle;
+
+      return `
+        <div class="p-5 pb-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <button id="backHomeBtn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div class="text-center">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Outfit Picks</div>
+              <h2 class="text-sm font-bold text-zinc-900 truncate max-w-[200px]">${title}</h2>
+            </div>
+            <div class="w-8"></div>
+          </div>
+
+          <div class="flex justify-center gap-1.5">
+            ${[0, 1, 2].map(idx => `
+              <button data-outfit-tab="${idx}" class="outfit-tab-btn px-3 py-1 rounded-full text-xs font-semibold transition ${state.activeOutfitIdx === idx ? 'bg-zinc-900 text-white shadow-sm' : 'bg-white border border-zinc-200 text-zinc-500'}">Option ${idx + 1}</button>
+            `).join('')}
+          </div>
+
+          <div class="rounded-3xl bg-white border border-zinc-200 p-4 flex flex-col gap-3 shadow-sm">
+            ${outfit.pieces.length === 0 ? `
+              <div class="text-center py-8 text-xs text-zinc-400">Not enough available clothes to build an outfit. Check your laundry toggles!</div>
+            ` : `
+              <div class="bg-gradient-to-b from-zinc-50 to-zinc-100/80 border border-zinc-200/70 rounded-2xl py-2 px-3 flex flex-col items-center">
+                ${renderModelSvg(outfit.pieces, (state.profile && state.profile.gender) || 'male', state.activeOutfitIdx)}
+                <span class="text-[10px] font-medium text-zinc-500 mt-1">Flat-lay outfit board · updates live</span>
+              </div>
+              <div class="flex flex-col gap-2.5">
+                ${outfit.pieces.map(id => {
+                  const item = state.items.find(i => i.id === id);
+                  if (!item) return '';
+                  const locked = !!state.lockedPieces[item.id];
+                  return `
+                    <div class="flex items-center justify-between p-2.5 rounded-2xl border ${locked ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-100 bg-zinc-50/50'}">
+                      <div class="flex items-center gap-3 min-w-0">
+                        ${renderThumb(item, 'w-12 h-12', 'w-5 h-5')}
+                        <div class="min-w-0">
+                          <div class="text-xs font-semibold text-zinc-900 truncate">${item.name}</div>
+                          <div class="text-[10px] text-zinc-500">${item.category} · ${item.color}</div>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button data-lock="${item.id}" title="${locked ? 'Unlock' : 'Lock piece'}" class="p-1.5 rounded-lg border text-xs transition ${locked ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-500 border-zinc-200 hover:border-zinc-400'}">
+                          <i data-lucide="${locked ? 'lock' : 'unlock'}" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button data-swap="${item.id}" title="Swap this piece" class="p-1.5 rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:text-zinc-900 hover:border-zinc-400">
+                          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button data-laundry="${item.id}" title="Mark in laundry" class="p-1.5 rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:text-amber-700 hover:border-amber-300">
+                          <i data-lucide="droplets" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              <div class="bg-zinc-100/80 border border-zinc-200/80 rounded-xl p-2.5 text-[11px] text-zinc-700 leading-relaxed">
+                <strong class="font-semibold text-zinc-900">Why this works:</strong> ${outfit.reason}
+              </div>
+            `}
+          </div>
+
+          <div class="flex gap-2">
+            <button id="favOutfitBtn" title="Save to Favorites" class="px-3.5 py-3 rounded-2xl border text-xs font-semibold flex items-center justify-center transition ${state.favorites.some(f => f.key === outfit.key) ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'}">
+              <i data-lucide="heart" class="w-4 h-4"></i>
+            </button>
+            <button id="shareOutfitBtn" title="Copy & Share Outfit" class="px-3.5 py-3 rounded-2xl bg-white border border-zinc-300 text-zinc-700 hover:bg-zinc-100 flex items-center justify-center transition">
+              <i data-lucide="share-2" class="w-4 h-4"></i>
+            </button>
+            <button id="suggestAgainBtn" class="flex-1 py-3 rounded-2xl bg-white border border-zinc-300 text-zinc-800 text-xs font-semibold hover:bg-zinc-100 flex items-center justify-center gap-1.5">
+              <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+              Suggest Again
+            </button>
+            <button id="wearThisBtn" class="flex-1 py-3 rounded-2xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 flex items-center justify-center gap-1.5 shadow-md">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              Wear This
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDetail() {
+      const item = state.items.find(i => i.id === state.selectedItemId) || state.items[0];
+      if (!item) return renderWardrobe();
+      return `
+        <div class="p-5 pb-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <button id="backWardrobeBtn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <span class="text-sm font-bold text-zinc-900">Item Details</span>
+            <button id="openDeleteBtn" class="w-8 h-8 rounded-full bg-white border border-red-200 flex items-center justify-center text-red-600 hover:bg-red-50">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="rounded-3xl aspect-[4/3] overflow-hidden flex items-center justify-center border border-zinc-200" style="background-color: ${item.hex}22;">
+            ${item.photo
+              ? `<img src="${item.photo}" alt="${item.name}" class="w-full h-full object-cover" />`
+              : renderGarmentSvg(item, 'w-32 h-32')
+            }
+          </div>
+
+          <label class="flex items-center justify-between bg-white border border-zinc-200 rounded-2xl p-3.5 cursor-pointer">
+            <div>
+              <div class="text-xs font-bold text-zinc-900">Ready to Wear</div>
+              <div class="text-[11px] text-zinc-500">Turn off if in laundry or unavailable</div>
+            </div>
+            <input id="detailAvailToggle" type="checkbox" ${item.available ? 'checked' : ''} class="accent-zinc-900 w-5 h-5" />
+          </label>
+
+          <div class="rounded-2xl bg-white border border-zinc-200 p-3.5 flex flex-col gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] font-semibold text-zinc-500 uppercase">Name</span>
+              <input id="detailName" type="text" value="${item.name}" class="px-3 py-2 rounded-xl border border-zinc-200 text-xs" />
+            </label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Category</span>
+                <select id="detailCat" class="px-2.5 py-2 rounded-xl border border-zinc-200 text-xs bg-white">
+                  ${['Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Accessories'].map(c => `<option ${item.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Color</span>
+                <input id="detailColor" type="text" value="${item.color}" class="px-3 py-2 rounded-xl border border-zinc-200 text-xs" />
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Formality</span>
+                <select id="detailFormality" class="px-2.5 py-2 rounded-xl border border-zinc-200 text-xs bg-white">
+                  ${['Casual', 'Semi-Formal', 'Formal'].map(f => `<option ${item.formality === f ? 'selected' : ''}>${f}</option>`).join('')}
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Vibe</span>
+                <select id="detailVibe" class="px-2.5 py-2 rounded-xl border border-zinc-200 text-xs bg-white">
+                  ${['New', 'Everyday', 'Vintage', 'Worn'].map(v => `<option ${item.vibe === v ? 'selected' : ''}>${v}</option>`).join('')}
+                </select>
+              </label>
+              <label class="flex flex-col gap-1 col-span-2">
+                <span class="text-[10px] font-semibold text-zinc-500 uppercase">Season</span>
+                <select id="detailSeason" class="px-2.5 py-2 rounded-xl border border-zinc-200 text-xs bg-white">
+                  ${['All-Season', 'Summer', 'Winter'].map(s => `<option ${item.season === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <button id="saveDetailBtn" class="w-full py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm shadow-md">Save Changes</button>
+        </div>
+      `;
+    }
+
+    function renderSaved() {
+      const renderList = (list, emptyMsg, isFav) => {
+        if (!list.length) return `<div class="text-center py-6 text-xs text-zinc-400 bg-white rounded-2xl border border-dashed border-zinc-300">${emptyMsg}</div>`;
+        return list.map(entry => {
+          const names = (entry.pieces || []).map(id => {
+            const it = state.items.find(i => i.id === id);
+            return it ? it.name : null;
+          }).filter(Boolean).join(' + ');
+          return `
+            <div class="bg-white rounded-2xl border border-zinc-200 p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-zinc-900 truncate">${entry.label || 'Outfit'}</div>
+                <div class="text-[11px] text-zinc-500 truncate mt-0.5">${names || 'Saved look'}</div>
+                ${entry.wornAt ? `<div class="text-[10px] text-zinc-400 mt-0.5">Worn ${entry.wornAt}</div>` : ''}
+              </div>
+              ${isFav ? `<button data-remove-fav="${entry.key}" class="p-1.5 text-zinc-400 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            </div>
+          `;
+        }).join('');
+      };
+
+      return `
+        <div class="p-5 pb-8 flex flex-col gap-5">
+          <div class="flex items-center justify-between">
+            <button id="backFromSavedBtn" class="w-8 h-8 rounded-full bg-white border border-zinc-200 flex items-center justify-center text-zinc-700">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <h2 class="text-sm font-bold text-zinc-900">Favorites &amp; History</h2>
+            <div class="w-8"></div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <div class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Saved Favorites (${state.favorites.length})</div>
+            ${renderList(state.favorites, 'Tap the heart on any outfit option to save it here.', true)}
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <div class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Recently Worn (${state.history.length})</div>
+            ${renderList(state.history, 'Tap "Wear This" on an outfit to log it here.', false)}
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------- Render & Bind ----------
+    function render() {
+      const container = document.getElementById('screenContainer');
+      const bottomNav = document.getElementById('bottomNav');
+
+      if (state.screen === 'onboarding') container.innerHTML = renderOnboarding();
+      else if (state.screen === 'home') container.innerHTML = renderHome();
+      else if (state.screen === 'wardrobe') container.innerHTML = renderWardrobe();
+      else if (state.screen === 'add') container.innerHTML = renderAdd();
+      else if (state.screen === 'results') container.innerHTML = renderResults();
+      else if (state.screen === 'detail') container.innerHTML = renderDetail();
+      else if (state.screen === 'saved') container.innerHTML = renderSaved();
+
+      if (state.screen === 'home' || state.screen === 'wardrobe') {
+        bottomNav.classList.remove('hidden');
+      } else {
+        bottomNav.classList.add('hidden');
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const target = btn.getAttribute('data-nav');
+        if (target === 'add') return;
+        btn.classList.toggle('text-zinc-900', target === state.screen);
+        btn.classList.toggle('text-zinc-400', target !== state.screen);
+      });
+
+      updateLaundryCounter();
+      bindEvents();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function bindEvents() {
+      // Onboarding
+      let pickedGender = (state.profile && state.profile.gender) || 'male';
+      document.querySelectorAll('.onboard-gender').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pickedGender = btn.getAttribute('data-pick-gender');
+          document.querySelectorAll('.onboard-gender').forEach(b => {
+            const active = b.getAttribute('data-pick-gender') === pickedGender;
+            b.classList.toggle('border-zinc-900', active);
+            b.classList.toggle('shadow-sm', active);
+            b.classList.toggle('border-zinc-200', !active);
+          });
+        });
+      });
+      const finishBtn = document.getElementById('finishOnboardingBtn');
+      if (finishBtn) {
+        finishBtn.addEventListener('click', () => {
+          const name = (document.getElementById('signupName').value || '').trim();
+          state.profile = { name, gender: pickedGender };
+          saveProfile(state.profile);
+          showToast(`Welcome${name ? ', ' + name : ''}!`);
+          navigate('home');
+        });
+      }
+
+      // Home
+      document.querySelectorAll('.style-card').forEach(btn => {
+        btn.addEventListener('click', () => { state.selectedStyle = btn.getAttribute('data-style'); render(); });
+      });
+      const eventInput = document.getElementById('eventInput');
+      if (eventInput) eventInput.addEventListener('input', e => state.eventPrompt = e.target.value);
+      document.querySelectorAll('.chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.eventPrompt = btn.getAttribute('data-chip'); render(); });
+      });
+      const openSaved = document.getElementById('openSavedBtn');
+      if (openSaved) openSaved.addEventListener('click', () => navigate('saved'));
+      const genBtn = document.getElementById('generateBtn');
+      if (genBtn) genBtn.addEventListener('click', () => {
+        const ei = document.getElementById('eventInput');
+        if (ei) state.eventPrompt = ei.value;
+        generateOutfits(false);
+        navigate('results');
+      });
+
+      // Wardrobe
+      const searchEl = document.getElementById('wardrobeSearch');
+      if (searchEl) {
+        searchEl.addEventListener('input', e => {
+          state.searchQuery = e.target.value;
+          render();
+          const el = document.getElementById('wardrobeSearch');
+          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+        });
+      }
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => { state.wardrobeFilter = btn.getAttribute('data-filter'); render(); });
+      });
+      const availOnly = document.getElementById('availOnlyToggle');
+      if (availOnly) availOnly.addEventListener('change', e => { state.availableOnly = e.target.checked; render(); });
+      document.querySelectorAll('.avail-quick-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const id = Number(btn.getAttribute('data-toggle-avail'));
+          const item = state.items.find(i => i.id === id);
+          if (item) {
+            item.available = !item.available;
+            saveItems();
+            showToast(item.available ? `${item.name} is Ready` : `${item.name} moved to Laundry`);
+            render();
+          }
+        });
+      });
+      document.querySelectorAll('.item-card').forEach(card => {
+        card.addEventListener('click', () => { state.selectedItemId = Number(card.getAttribute('data-open-item')); navigate('detail'); });
+      });
+
+      // Add Piece
+      const closeAdd = document.getElementById('closeAddBtn');
+      if (closeAdd) closeAdd.addEventListener('click', () => { state.addStep = 'camera'; navigate('wardrobe'); });
+      const fileInput = document.getElementById('photoFileInput');
+      const pickBtn = document.getElementById('pickPhotoBtn');
+      if (pickBtn && fileInput) pickBtn.addEventListener('click', () => fileInput.click());
+      if (fileInput) {
+        fileInput.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          state.addStep = 'analyzing';
+          render();
+          processUploadedImage(file, async (dataUrl, colorMatch) => {
+            const apiKey = getGeminiKey();
+            let draft = {
+              name: `${colorMatch.name} Piece`,
+              category: 'Tops',
+              subType: 'Item',
+              color: colorMatch.name,
+              hex: colorMatch.hex,
+              formality: 'Casual',
+              vibe: 'Everyday',
+              season: 'All-Season',
+              photo: dataUrl
+            };
+            if (apiKey) {
+              try {
+                const ai = await tagClothingWithGemini(dataUrl, apiKey);
+                const validCats = ['Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Accessories'];
+                const validForm = ['Casual', 'Semi-Formal', 'Formal'];
+                const validVibe = ['New', 'Everyday', 'Vintage', 'Worn'];
+                const validSeason = ['All-Season', 'Summer', 'Winter'];
+                if (ai.name) draft.name = String(ai.name);
+                if (validCats.includes(ai.category)) draft.category = ai.category;
+                if (ai.color) draft.color = String(ai.color);
+                if (validForm.includes(ai.formality)) draft.formality = ai.formality;
+                if (validVibe.includes(ai.vibe)) draft.vibe = ai.vibe;
+                if (validSeason.includes(ai.season)) draft.season = ai.season;
+                showToast('AI tagged your piece!');
+              } catch (err) {
+                showToast('AI key failed — used color detection');
+              }
+            }
+            state.draftNewItem = draft;
+            state.addStep = 'form';
+            render();
+          });
+        });
+      }
+      const skipPhoto = document.getElementById('skipPhotoBtn');
+      if (skipPhoto) {
+        skipPhoto.addEventListener('click', () => {
+          state.draftNewItem = {
+            name: '',
+            category: 'Tops',
+            subType: 'Item',
+            color: 'Grey',
+            hex: '#71717a',
+            formality: 'Casual',
+            vibe: 'Everyday',
+            season: 'All-Season',
+            photo: ''
+          };
+          state.addStep = 'form';
+          render();
+        });
+      }
+      const retake = document.getElementById('retakeBtn');
+      if (retake) retake.addEventListener('click', () => { state.addStep = 'camera'; render(); });
+      const saveNew = document.getElementById('saveNewItemBtn');
+      if (saveNew) {
+        saveNew.addEventListener('click', () => {
+          const colorText = document.getElementById('newColor').value.trim() || state.draftNewItem.color;
+          const newItem = {
+            id: Date.now(),
+            name: document.getElementById('newName').value.trim() || `${colorText} ${document.getElementById('newCat').value}`,
+            category: document.getElementById('newCat').value,
+            subType: 'Item',
+            color: colorText,
+            hex: state.draftNewItem.hex,
+            formality: document.getElementById('newFormality').value,
+            vibe: document.getElementById('newVibe').value,
+            season: document.getElementById('newSeason').value,
+            available: true,
+            photo: state.draftNewItem.photo
+          };
+          state.items.unshift(newItem);
+          saveItems();
+          state.addStep = 'camera';
+          showToast('Saved to your wardrobe!');
+          navigate('wardrobe');
+        });
+      }
+
+      // Results
+      const backHome = document.getElementById('backHomeBtn');
+      if (backHome) backHome.addEventListener('click', () => navigate('home'));
+      document.querySelectorAll('.outfit-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.activeOutfitIdx = Number(btn.getAttribute('data-outfit-tab')); render(); });
+      });
+      document.querySelectorAll('[data-lock]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-lock'));
+          state.lockedPieces[id] = !state.lockedPieces[id];
+          showToast(state.lockedPieces[id] ? 'Piece locked' : 'Piece unlocked');
+          render();
+        });
+      });
+      document.querySelectorAll('[data-swap]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-swap'));
+          const oldItem = state.items.find(i => i.id === id);
+          if (!oldItem) return;
+          const alts = state.items.filter(i => i.available && i.category === oldItem.category && i.id !== id);
+          if (!alts.length) { showToast('No other ready piece in this category'); return; }
+          const pick = alts[Math.floor(Math.random() * alts.length)];
+          state.outfits[state.activeOutfitIdx].pieces = state.outfits[state.activeOutfitIdx].pieces.map(pid => pid === id ? pick.id : pid);
+          showToast(`Swapped to ${pick.name}`);
+          render();
+        });
+      });
+      document.querySelectorAll('[data-laundry]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-laundry'));
+          const item = state.items.find(i => i.id === id);
+          if (!item) return;
+          item.available = false;
+          saveItems();
+          const alts = state.items.filter(i => i.available && i.category === item.category && i.id !== id);
+          const outfit = state.outfits[state.activeOutfitIdx];
+          if (alts.length) {
+            outfit.pieces = outfit.pieces.map(pid => pid === id ? alts[0].id : pid);
+            showToast('Moved to laundry & replaced');
+          } else {
+            outfit.pieces = outfit.pieces.filter(pid => pid !== id);
+            showToast('Moved to laundry');
+          }
+          render();
+        });
+      });
+      const suggestAgain = document.getElementById('suggestAgainBtn');
+      if (suggestAgain) {
+        suggestAgain.addEventListener('click', () => {
+          generateOutfits(true);
+          showToast('Fresh outfits generated');
+          render();
+        });
+      }
+      const favBtn = document.getElementById('favOutfitBtn');
+      if (favBtn) {
+        favBtn.addEventListener('click', () => {
+          const outfit = state.outfits[state.activeOutfitIdx];
+          if (!outfit) return;
+          const exists = state.favorites.some(f => f.key === outfit.key);
+          if (exists) {
+            state.favorites = state.favorites.filter(f => f.key !== outfit.key);
+            showToast('Removed from Favorites');
+          } else {
+            state.favorites.unshift({ key: outfit.key, label: outfit.label, pieces: outfit.pieces });
+            showToast('Saved to Favorites!');
+          }
+          saveJson(SAVED_OUTFITS_KEY, state.favorites);
+          render();
+        });
+      }
+      const shareBtn = document.getElementById('shareOutfitBtn');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', () => {
+          const outfit = state.outfits[state.activeOutfitIdx];
+          if (!outfit) return;
+          const lines = (outfit.pieces || []).map(id => {
+            const it = state.items.find(i => i.id === id);
+            return it ? `- ${it.name} (${it.color})` : '';
+          }).filter(Boolean).join('\n');
+          const text = `Ta2mly Outfit: ${outfit.label}\n${lines}\n\n${outfit.reason}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast('Outfit copied to share!')).catch(() => showToast('Ready to share!'));
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            showToast('Outfit copied to share!');
+          }
+        });
+      }
+      const wearThis = document.getElementById('wearThisBtn');
+      if (wearThis) {
+        wearThis.addEventListener('click', () => {
+          const outfit = state.outfits[state.activeOutfitIdx];
+          if (outfit) {
+            const today = new Date().toLocaleDateString();
+            state.history.unshift({ key: outfit.key, label: outfit.label, pieces: outfit.pieces, wornAt: today });
+            state.history = state.history.slice(0, 30);
+            saveJson(HISTORY_KEY, state.history);
+          }
+          showToast('Saved to Wear History — enjoy your day!');
+          navigate('home');
+        });
+      }
+      const backSaved = document.getElementById('backFromSavedBtn');
+      if (backSaved) backSaved.addEventListener('click', () => navigate('home'));
+      document.querySelectorAll('[data-remove-fav]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-remove-fav');
+          state.favorites = state.favorites.filter(f => f.key !== k);
+          saveJson(SAVED_OUTFITS_KEY, state.favorites);
+          render();
+        });
+      });
+
+      // Details
+      const backWardrobe = document.getElementById('backWardrobeBtn');
+      if (backWardrobe) backWardrobe.addEventListener('click', () => navigate('wardrobe'));
+      const saveDetail = document.getElementById('saveDetailBtn');
+      if (saveDetail) {
+        saveDetail.addEventListener('click', () => {
+          const item = state.items.find(i => i.id === state.selectedItemId);
+          if (item) {
+            item.available = document.getElementById('detailAvailToggle').checked;
+            item.name = document.getElementById('detailName').value.trim() || item.name;
+            item.category = document.getElementById('detailCat').value;
+            item.color = document.getElementById('detailColor').value.trim() || item.color;
+            item.formality = document.getElementById('detailFormality').value;
+            item.vibe = document.getElementById('detailVibe').value;
+            item.season = document.getElementById('detailSeason').value;
+            saveItems();
+            showToast('Changes saved');
+            navigate('wardrobe');
+          }
+        });
+      }
+      const openDel = document.getElementById('openDeleteBtn');
+      if (openDel) openDel.addEventListener('click', () => document.getElementById('deleteModal').classList.remove('hidden'));
+    }
+
+    // ---------- Static Listeners ----------
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-nav');
+        if (target === 'add') state.addStep = 'camera';
+        navigate(target);
+      });
+    });
+
+    document.getElementById('cancelDeleteBtn').addEventListener('click', () => document.getElementById('deleteModal').classList.add('hidden'));
+    document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+      state.items = state.items.filter(i => i.id !== state.selectedItemId);
+      saveItems();
+      state.selectedItemId = null;
+      document.getElementById('deleteModal').classList.add('hidden');
+      showToast('Item deleted');
+      navigate('wardrobe');
+    });
+
+    function updateModelSwitchUI() {
+      const g = (state.profile && state.profile.gender) || 'male';
+      const mBtn = document.getElementById('switchMaleBtn');
+      const fBtn = document.getElementById('switchFemaleBtn');
+      if (!mBtn || !fBtn) return;
+      mBtn.className = `py-2 rounded-xl border text-xs font-semibold transition ${g === 'male' ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-700 border-zinc-200'}`;
+      fBtn.className = `py-2 rounded-xl border text-xs font-semibold transition ${g === 'female' ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white text-zinc-700 border-zinc-200'}`;
+    }
+    document.getElementById('settingsBtn').addEventListener('click', () => {
+      document.getElementById('geminiKeyInput').value = getGeminiKey();
+      updateModelSwitchUI();
+      document.getElementById('settingsModal').classList.remove('hidden');
+    });
+    document.getElementById('switchMaleBtn').addEventListener('click', () => {
+      state.profile = { ...(state.profile || {}), gender: 'male' };
+      saveProfile(state.profile);
+      updateModelSwitchUI();
+      showToast('Switched to Male model');
+      render();
+    });
+    document.getElementById('switchFemaleBtn').addEventListener('click', () => {
+      state.profile = { ...(state.profile || {}), gender: 'female' };
+      saveProfile(state.profile);
+      updateModelSwitchUI();
+      showToast('Switched to Female model');
+      render();
+    });
+    document.getElementById('saveKeyBtn').addEventListener('click', () => {
+      setGeminiKey(document.getElementById('geminiKeyInput').value);
+      showToast(getGeminiKey() ? 'AI key saved!' : 'AI key cleared');
+    });
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
+    document.getElementById('markAllReadyBtn').addEventListener('click', () => {
+      state.items.forEach(i => i.available = true);
+      saveItems();
+      document.getElementById('settingsModal').classList.add('hidden');
+      showToast('All clothes marked Ready');
+      render();
+    });
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      state.items = JSON.parse(JSON.stringify(DEFAULT_ITEMS));
+      state.lockedPieces = {};
+      saveItems();
+      document.getElementById('settingsModal').classList.add('hidden');
+      showToast('Starter wardrobe restored');
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
